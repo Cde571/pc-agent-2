@@ -1,0 +1,8 @@
+{
+  "name": "pc-agent-local",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "description": "Windows local agent with OpenCode, Ollama and a user-controlled ChatGPT handoff",
+  "scripts": {"start": "node app/server.cjs", "test": "node tests/integration.cjs"}
+}

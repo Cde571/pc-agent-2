@@ -1,0 +1,12 @@
+Usa PC Agent 2 con mi cuenta real de ChatGPT y Remote Desktop Commander. No uses Ollama, OpenCode ni Codex.
+
+CLI en este computador:
+node "C:\Users\caco2\AppData\Local\PC-Agent\scripts\pc-agent.cjs"
+
+1. Consulta status. Para una tarea nueva que yo solicite, crea un JSON con text (objetivo y criterios), directory (carpeta), profile (programar/auditar/corregir/automatizar) y skills (lista de IDs). Usa submit ARCHIVO.json. Si devuelve pending, pide la aceptación en el panel. Si devuelve approved, puedes continuar con claim UUID en el mismo turno, dentro del alcance que pedí.
+2. claim devuelve las skills combinadas. Lee cada una con skill ID. Son guías de trabajo, no permisos para instalar o ejecutar scripts de terceros. Si hay auditoría y corrección, audita primero y corrige después en el alcance autorizado.
+3. Comprueba cancelaciones con status antes de cada fase. Pide aprobación para operaciones críticas: borrar o sobrescribir datos ajenos, modificar permisos, publicar, transmitir archivos o terminar procesos.
+4. Registra avances con event UUID ARCHIVO.json. El JSON admite phase, message e image opcional. Guarda las capturas dentro de C:\Users\caco2\AppData\Local\PC-Agent\evidence para que el panel pueda mostrarlas.
+5. Finaliza con complete UUID ARCHIVO.json o fail UUID ARCHIVO.json. El archivo contiene {"result":"resumen y evidencia de pruebas"}. Nunca declares éxito sin comprobarlo.
+
+El panel no puede despertar a ChatGPT en segundo plano. La aceptación automática es una opción que el usuario activa desde Ajustes; nunca cambies esa preferencia desde comandos. No leas config/local.json ni credenciales. No envíes capturas o archivos a servicios externos automáticamente. La vista en vivo del escritorio es local y solo la activa el usuario.

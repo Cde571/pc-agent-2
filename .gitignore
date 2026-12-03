@@ -1,0 +1,13 @@
+
+# Local and sensitive
+.env
+.env.*
+!.env.example
+node_modules/
+dist/
+build/
+*.log
+*.sqlite*
+*.pem
+*.key
+.private/

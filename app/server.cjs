@@ -1,0 +1,90 @@
+const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
+const {spawn}=require('node:child_process');
+const {DatabaseSync}=require('node:sqlite');
+const ROOT=process.env.PC_AGENT_HOME||path.resolve(__dirname,'..');
+const PORT=Number(process.env.PC_AGENT_PORT||47821),ORIGIN=`http://127.0.0.1:${PORT}`;
+for(const d of ['data','logs','inbox','inbox/received','evidence'])fs.mkdirSync(path.join(ROOT,d),{recursive:true});
+const settings=JSON.parse(fs.readFileSync(path.join(ROOT,'config','local.json'),'utf8').replace(/^\uFEFF/,''));
+const db=new DatabaseSync(path.join(ROOT,'data','history.sqlite'));
+db.exec(`PRAGMA journal_mode=WAL;
+CREATE TABLE IF NOT EXISTS drafts(id TEXT PRIMARY KEY,text TEXT NOT NULL,source TEXT NOT NULL,created TEXT NOT NULL,state TEXT NOT NULL DEFAULT 'pending');
+CREATE TABLE IF NOT EXISTS tasks(id TEXT PRIMARY KEY,title TEXT NOT NULL,directory TEXT NOT NULL,profile TEXT NOT NULL,session TEXT NOT NULL,created TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS remote_jobs(id TEXT PRIMARY KEY REFERENCES tasks(id),text TEXT NOT NULL,state TEXT NOT NULL,result TEXT,updated TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY,created TEXT NOT NULL,action TEXT NOT NULL,detail TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS task_events(id INTEGER PRIMARY KEY,task TEXT NOT NULL,created TEXT NOT NULL,phase TEXT NOT NULL,message TEXT NOT NULL,image TEXT);`);
+const columns=new Set(db.prepare('PRAGMA table_info(tasks)').all().map(c=>c.name));
+for(const [name,type]of [['skills',"TEXT NOT NULL DEFAULT '[]'"],['hidden_at','TEXT']])if(!columns.has(name))db.exec(`ALTER TABLE tasks ADD COLUMN ${name} ${type}`);
+if(!db.prepare('PRAGMA table_info(drafts)').all().some(c=>c.name==='metadata'))db.exec("ALTER TABLE drafts ADD COLUMN metadata TEXT NOT NULL DEFAULT '{}' ");
+const now=()=>new Date().toISOString();
+const audit=(action,detail)=>db.prepare('INSERT INTO audit(created,action,detail) VALUES(?,?,?)').run(now(),action,JSON.stringify(detail));
+const {ScreenPreview}=require('./screen-preview.cjs');const screen=new ScreenPreview(ROOT);
+const preferencesFile=path.join(ROOT,'data','ui-preferences.json');let preferences={autoAcceptDrafts:false};try{preferences={...preferences,...JSON.parse(fs.readFileSync(preferencesFile,'utf8'))};}catch{}
+function json(res,value,status=200){res.writeHead(status,{'content-type':'application/json; charset=utf-8','cache-control':'no-store'});res.end(JSON.stringify(value));}
+async function readBody(req){let text='';for await(const chunk of req){text+=chunk;if(text.length>1024*1024)throw new Error('La solicitud supera 1 MB');}return text?JSON.parse(text):{};}
+function authorized(req){return req.headers.authorization===`Bearer ${settings.bridgeToken}`||(req.headers.cookie||'').split(';').some(x=>x.trim()===`pcagent=${settings.uiToken}`);}
+function userOnly(req){if(req.headers.authorization)throw new Error('Esta acción requiere la interfaz de PC Agent.');}
+function transaction(fn){db.exec('BEGIN IMMEDIATE');try{const r=fn();db.exec('COMMIT');return r;}catch(e){db.exec('ROLLBACK');throw e;}}
+function catalog(){
+  let items=[];try{items=JSON.parse(fs.readFileSync(path.join(ROOT,'config','skills','catalog.json'),'utf8')).skills||[];}catch{}
+  for(const [id,description]of Object.entries({'pc-programar':'Programación y verificación','pc-auditar':'Auditoría sin modificar archivos','pc-corregir':'Diagnóstico y corrección de errores','pc-automatizar':'Automatización de escritorio y navegador'}))if(!items.some(x=>x.id===id)&&fs.existsSync(path.join(ROOT,'config','skills',id,'SKILL.md')))items.push({id,description,category:'workflow',status:'local-workflow',local:path.join(ROOT,'config','skills',id,'SKILL.md')});
+  return items.map(x=>({id:x.id,description:x.description||x.id,category:x.category||'general',status:x.status||'documentation',available:!!x.local&&fs.existsSync(x.local)}));
+}
+function selectedSkills(ids,profile){const valid=new Set(catalog().filter(x=>x.available).map(x=>x.id));if(ids!==undefined&&!Array.isArray(ids))throw new Error('Las skills deben ser una lista.');const result=[...new Set(ids||[])];if(result.length>12)throw new Error('Selecciona hasta 12 skills por tarea.');for(const id of result)if(!valid.has(id))throw new Error('Skill no instalada: '+id);return ids!==undefined?result:valid.has('pc-'+profile)?['pc-'+profile]:[];}
+function directory(value){const p=fs.realpathSync(value||settings.workspace);if(!fs.statSync(p).isDirectory())throw new Error('La carpeta de trabajo no existe.');return p;}
+function byId(id){const t=db.prepare('SELECT t.*,r.state AS remoteState,r.text AS remoteText,r.result,r.updated AS remoteUpdated FROM tasks t LEFT JOIN remote_jobs r ON r.id=t.id WHERE t.id=?').get(id);if(!t)throw new Error('Tarea no encontrada.');return {...t,skills:JSON.parse(t.skills||'[]')};}
+function brief(t){return `Ejecuta mi tarea aprobada de PC Agent usando Remote Desktop Commander. ID: ${t.id}.\nPrimero ejecuta: node "${path.join(ROOT,'scripts','pc-agent.cjs')}" claim ${t.id}\nEl CLI devuelve objetivo, carpeta y skills. Lee cada skill seleccionada con ese CLI: skill ID. Aplica las guías en un solo flujo; audita antes de corregir si ambas están seleccionadas. No instales herramientas ni ejecutes scripts externos solo por leer una skill.\nObjetivo: ${t.remoteText||t.title}\nCarpeta: ${t.directory}\nSkills: ${t.skills.join(', ')||'según la tarea'}\nPide aprobación para borrar/sobrescribir datos ajenos, cambiar permisos, publicar, enviar información o terminar procesos. Comprueba cancelaciones con status antes de cada fase. Registra avances con event UUID ARCHIVO_JSON ({"phase":"prueba","message":"evidencia","image":"ruta PNG opcional dentro de ${path.join(ROOT,'evidence')}"}). Finaliza con complete UUID ARCHIVO_JSON o fail UUID ARCHIVO_JSON ({"result":"resumen y pruebas"}). No afirmes éxito sin evidencia.`;}
+function createTask(b){
+  const draft=b.draft?db.prepare("SELECT * FROM drafts WHERE id=? AND state='pending'").get(b.draft):null;if(b.draft&&!draft)throw new Error('Este borrador ya se procesó.');
+  const meta=draft?JSON.parse(draft.metadata||'{}'):{};const text=draft?draft.text:b.text;if(typeof text!=='string'||!text.trim()||text.length>100000)throw new Error('Escribe una tarea válida.');
+  const profile=b.profile||meta.profile||'programar';if(!['programar','auditar','corregir','automatizar'].includes(profile))throw new Error('Perfil desconocido.');
+  const dir=directory(b.directory||meta.directory),skills=selectedSkills(b.skills??meta.skills,profile),id=crypto.randomUUID(),session='chatgpt:'+id;
+  transaction(()=>{db.prepare('INSERT INTO tasks(id,title,directory,profile,session,created,skills) VALUES(?,?,?,?,?,?,?)').run(id,text.trim().slice(0,100),dir,profile,session,now(),JSON.stringify(skills));db.prepare("INSERT INTO remote_jobs(id,text,state,updated) VALUES(?,?,'approved',?)").run(id,text,now());if(draft)db.prepare("UPDATE drafts SET state='sent' WHERE id=?").run(draft.id);audit('remote.approved',{id,directory:dir,skills});});
+  return {id,session,state:'approved',handoff:brief(byId(id))};
+}
+function addDraft(b,source){
+  if(typeof b.text!=='string'||!b.text.trim()||b.text.length>100000)throw new Error('Faltan las instrucciones.');const id=crypto.randomUUID(),metadata={directory:b.directory,profile:b.profile,skills:b.skills};
+  db.prepare('INSERT INTO drafts(id,text,source,created,metadata) VALUES(?,?,?,?,?)').run(id,b.text,source,now(),JSON.stringify(metadata));audit('draft.received',{id,source});
+  if(preferences.autoAcceptDrafts){try{return {...createTask({draft:id,...metadata}),autoAccepted:true};}catch(e){audit('draft.auto.failed',{id,message:e.message});}}return {id,state:'pending'};
+}
+const inboxTimer=setInterval(()=>{for(const name of fs.readdirSync(path.join(ROOT,'inbox'))){if(!/^[a-zA-Z0-9_-]+\.json$/.test(name))continue;const file=path.join(ROOT,'inbox',name);try{if(fs.lstatSync(file).isSymbolicLink()||fs.statSync(file).size>100000)continue;const b=JSON.parse(fs.readFileSync(file,'utf8').replace(/^\uFEFF/,''));const r=addDraft(b,'chatgpt');fs.renameSync(file,path.join(ROOT,'inbox','received',`${r.id}.json`));}catch{/* Partial writes remain queued; invalid files never execute. */}}},1500);inboxTimer.unref();
+function imagePath(value){const p=fs.realpathSync(value),base=fs.realpathSync(path.join(ROOT,'evidence')),rel=path.relative(base,p);if(rel.startsWith('..')||path.isAbsolute(rel)||!/^\.(png|jpe?g|webp)$/i.test(path.extname(p))||fs.statSync(p).size>8*1024*1024)throw new Error('Guarda las capturas dentro de evidence de PC Agent (máximo 8 MB).');return p;}
+const server=http.createServer(async(req,res)=>{
+  res.setHeader('x-content-type-options','nosniff');res.setHeader('referrer-policy','no-referrer');res.setHeader('content-security-policy',"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
+  try{
+    if(req.headers.host!==`127.0.0.1:${PORT}`)return json(res,{error:'Host no permitido'},403);const u=new URL(req.url,ORIGIN),p=u.pathname;
+    if(p==='/health')return json(res,{app:'PC Agent',ok:true,version:'2.0.0'});
+    if(p===`/connect/${settings.uiToken}`){res.writeHead(303,{'set-cookie':`pcagent=${settings.uiToken}; HttpOnly; SameSite=Strict; Path=/`,'location':'/','cache-control':'no-store'});return res.end();}
+    if(!authorized(req))return json(res,{error:'Abre PC Agent desde el acceso directo.'},401);
+    if(req.method!=='GET'&&req.method!=='HEAD'){if(req.headers.origin&&req.headers.origin!==ORIGIN)return json(res,{error:'Origen no permitido'},403);if(!req.headers.authorization&&req.headers['x-pc-agent']!=='1')return json(res,{error:'Falta protección CSRF'},403);}
+    if(p==='/api/state'){const tasks=db.prepare('SELECT t.*,r.state AS remoteState,r.updated AS remoteUpdated FROM tasks t LEFT JOIN remote_jobs r ON r.id=t.id ORDER BY t.created DESC LIMIT 1000').all().map(t=>({...t,skills:JSON.parse(t.skills||'[]')}));return json(res,{mode:'chatgpt-remote',version:'2.0.0',tasks,drafts:db.prepare("SELECT * FROM drafts WHERE state='pending' ORDER BY created DESC").all(),workspace:settings.workspace,preferences,screen:screen.status(),permissions:[],status:Object.fromEntries(tasks.map(t=>[t.session,{type:t.remoteState||'legacy'}]))});}
+    if(p==='/api/skills')return json(res,catalog());
+    if(p==='/api/task')return json(res,byId(u.searchParams.get('id')));
+    if(p==='/api/messages'){const t=byId(u.searchParams.get('task')),msg=(role,text)=>({info:{role},parts:[{type:'text',text}]});return json(res,[msg('user',t.remoteText||t.title),msg('assistant',t.result||({approved:'Lista para ChatGPT. Usa «Continuar en ChatGPT» para enviar el encargo.',running:'ChatGPT trabaja mediante Commander. Aquí aparecerán sus avances y pruebas.',cancelled:'Cancelación registrada. ChatGPT debe comprobar el estado antes de nuevas acciones.'}[t.remoteState]||'Tarea histórica conservada.'))]);}
+    if(p==='/api/brief')return json(res,{text:brief(byId(u.searchParams.get('task')))});
+    if(p==='/api/tasks'&&req.method==='POST'){if(req.headers.authorization&&!preferences.autoAcceptDrafts)return json(res,{error:'Acepta la tarea en el panel o activa la aceptación automática en Ajustes.'},403);return json(res,createTask(await readBody(req)),201);}
+    if(p==='/api/inbox'&&req.method==='POST')return json(res,addDraft(await readBody(req),'chatgpt'),201);
+    if(p==='/api/draft-dismiss'&&req.method==='POST'){userOnly(req);const b=await readBody(req);db.prepare("UPDATE drafts SET state='dismissed' WHERE id=? AND state='pending'").run(String(b.id));return json(res,{ok:true});}
+    if(p==='/api/preferences'&&req.method==='POST'){userOnly(req);const b=await readBody(req);if(typeof b.autoAcceptDrafts!=='boolean')throw new Error('Preferencia no válida.');preferences.autoAcceptDrafts=b.autoAcceptDrafts;fs.writeFileSync(preferencesFile,JSON.stringify(preferences,null,2));audit('preferences.changed',preferences);return json(res,preferences);}
+    if(p==='/api/history'&&req.method==='POST'){
+      userOnly(req);const b=await readBody(req);if(!['trash','restore','purge'].includes(b.action))throw new Error('Acción desconocida.');const ids=Array.isArray(b.ids)?[...new Set(b.ids)]:[];if(!ids.length||ids.length>1000)throw new Error('Selecciona entre 1 y 1000 tareas.');const tasks=ids.map(byId);
+      if(tasks.some(t=>['approved','running'].includes(t.remoteState)))throw new Error('Primero cancela las tareas pendientes o en ejecución.');if(b.action==='purge'&&tasks.some(t=>!t.hidden_at))throw new Error('Solo se eliminan definitivamente tareas de la papelera.');
+      transaction(()=>{for(const t of tasks){if(b.action==='purge'){db.prepare('DELETE FROM task_events WHERE task=?').run(t.id);db.prepare('DELETE FROM remote_jobs WHERE id=?').run(t.id);db.prepare('DELETE FROM tasks WHERE id=?').run(t.id);}else db.prepare('UPDATE tasks SET hidden_at=? WHERE id=?').run(b.action==='trash'?now():null,t.id);}audit('history.'+b.action,{ids});});return json(res,{ok:true,count:tasks.length});
+    }
+    if(p==='/api/retry'&&req.method==='POST'){userOnly(req);const b=await readBody(req),t=byId(b.id);if(t.remoteState==='running')throw new Error('Cancela la tarea activa antes de reintentarlo.');return json(res,createTask({text:t.remoteText||t.title,directory:t.directory,profile:t.profile,skills:t.skills}),201);}
+    if(p==='/api/remote-transition'&&req.method==='POST'){
+      if(!req.headers.authorization)return json(res,{error:'Usa el CLI de PC Agent.'},403);const b=await readBody(req),t=byId(b.id),next={claim:'running',complete:'done',fail:'failed'}[b.action];if(!next||(next==='running'?t.remoteState!=='approved':t.remoteState!=='running'))throw new Error('Transición no permitida: '+t.remoteState);if(next!=='running'&&(typeof b.result!=='string'||!b.result.trim()))throw new Error('Se requiere resultado verificable.');const expected=next==='running'?'approved':'running';const changed=db.prepare('UPDATE remote_jobs SET state=?,result=?,updated=? WHERE id=? AND state=?').run(next,next==='running'?null:b.result,now(),t.id,expected);if(!changed.changes)throw new Error('La tarea cambió de estado. Consulta status.');audit('remote.'+next,{id:t.id});return json(res,{id:t.id,state:next,directory:t.directory,profile:t.profile,skills:t.skills,text:t.remoteText});
+    }
+    if(p==='/api/stop'&&req.method==='POST'){userOnly(req);const b=await readBody(req),t=byId(b.task);const r=db.prepare("UPDATE remote_jobs SET state='cancelled',updated=? WHERE id=? AND state IN ('approved','running')").run(now(),t.id);if(!r.changes)throw new Error('Esta tarea no está activa.');audit('remote.cancelled',{id:t.id});return json(res,{ok:true});}
+    if(p==='/api/events'&&req.method==='GET'){const t=byId(u.searchParams.get('task'));return json(res,db.prepare('SELECT * FROM task_events WHERE task=? ORDER BY id').all(t.id).map(e=>({...e,image:e.image?`/api/evidence?id=${e.id}`:null})));}
+    if(p==='/api/events'&&req.method==='POST'){if(!req.headers.authorization)return json(res,{error:'Los avances los registra el ejecutor.'},403);const b=await readBody(req),t=byId(b.task);if(t.remoteState!=='running')throw new Error('La tarea debe estar en ejecución.');if(typeof b.message!=='string'||!b.message.trim()||b.message.length>10000)throw new Error('Avance no válido.');const image=b.image?imagePath(b.image):null;const r=db.prepare('INSERT INTO task_events(task,created,phase,message,image) VALUES(?,?,?,?,?)').run(t.id,now(),String(b.phase||'avance').slice(0,60),b.message,image);return json(res,{id:Number(r.lastInsertRowid)},201);}
+    if(p==='/api/evidence'){const e=db.prepare('SELECT image FROM task_events WHERE id=?').get(u.searchParams.get('id'));if(!e?.image)throw new Error('Captura no disponible.');const f=imagePath(e.image);res.writeHead(200,{'content-type':path.extname(f).toLowerCase()==='.png'?'image/png':path.extname(f).toLowerCase()==='.webp'?'image/webp':'image/jpeg','cache-control':'no-store'});return fs.createReadStream(f).pipe(res);}
+    if(p==='/api/preview'&&req.method==='POST'){userOnly(req);const b=await readBody(req);if(b.enabled){screen.start();audit('preview.started',{});}else{await screen.stop();audit('preview.stopped',{});}return json(res,screen.status());}
+    if(p==='/api/preview'){userOnly(req);screen.touch();return json(res,screen.status());}
+    if(p==='/api/preview/image'){userOnly(req);screen.touch();const img=screen.image();if(!img)return json(res,{error:'Esperando captura…'},404);res.writeHead(200,{'content-type':img.mimeType,'cache-control':'no-store'});return res.end(img.bytes);}
+    if(p==='/api/chatgpt'&&req.method==='POST'){userOnly(req);await readBody(req);const edge=path.join(process.env['ProgramFiles(x86)'],'Microsoft','Edge','Application','msedge.exe');spawn(edge,['--new-window','https://chatgpt.com/'],{windowsHide:false,detached:true,stdio:'ignore'}).unref();return json(res,{ok:true});}
+    if(p==='/api/audit')return json(res,db.prepare('SELECT * FROM audit ORDER BY id DESC LIMIT 100').all());
+    const assets={'/':'index.html','/ui.js':'ui.js','/style.css':'style.css','/favicon.svg':'favicon.svg'};if(assets[p]){res.writeHead(200,{'content-type':p.endsWith('.js')?'text/javascript; charset=utf-8':p.endsWith('.css')?'text/css':p.endsWith('.svg')?'image/svg+xml':'text/html; charset=utf-8','cache-control':'no-cache'});return fs.createReadStream(path.join(ROOT,'app','public',assets[p])).pipe(res);}json(res,{error:'Ruta no encontrada'},404);
+  }catch(e){audit('request.error',{path:req.url.split('?')[0],message:e.message});if(!res.headersSent)json(res,{error:e.message},400);else res.end();}
+});
+server.on('error',e=>{console.error(e.message);process.exit(1);});server.listen(PORT,'127.0.0.1',()=>{console.log('PC Agent 2: ChatGPT + Commander');audit('server.started',{pid:process.pid,mode:'chatgpt-remote'});});
+async function shutdown(){clearInterval(inboxTimer);await screen.stop();server.close();db.close();process.exit(0);}process.on('SIGINT',shutdown);process.on('SIGTERM',shutdown);
