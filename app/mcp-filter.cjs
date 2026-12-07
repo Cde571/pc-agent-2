@@ -25,10 +25,12 @@ const options={
   const listed=await client.listTools();
   const tools=listed.tools.filter(t=>o.allow.includes(t.name)).map(t=>({...t,description:(t.description||t.name).split('\n\n')[0].slice(0,450)}));
   const allowed=new Set(tools.map(t=>t.name));
+  const windowsSession=kind==='windows'?new (require('./windows-session.cjs').WindowsSession)(client,{progressFile:path.join(ROOT,'logs','windows-session-'+process.pid+'.jsonl')}):null;
   const server=new Server({name:'pc-agent-'+kind,version:'1.0.0'},{capabilities:{tools:{}}});
   server.setRequestHandler(ListToolsRequestSchema,async()=>({tools}));
   server.setRequestHandler(CallToolRequestSchema,async request=>{
     if(!allowed.has(request.params.name))throw new Error('Tool not exposed by PC Agent');
+    if(windowsSession)return windowsSession.call(request.params.name,request.params.arguments||{});
     return client.callTool(request.params,undefined,{timeout:120000});
   });
   await server.connect(new StdioServerTransport());

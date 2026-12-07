@@ -1,0 +1,98 @@
+{
+  "profiles": {
+    "architect": [
+      "pc-programar",
+      "astro-specialist",
+      "react-architecture",
+      "api-design",
+      "backend-patterns",
+      "database-migrations",
+      "verification-before-completion"
+    ],
+    "creative": [
+      "pc-design-review",
+      "frontend-design",
+      "impeccable",
+      "ui-ux-pro-max",
+      "cinematic-camera",
+      "threejs-experiences",
+      "gsap-animation",
+      "ffmpeg-video-production"
+    ],
+    "geo": [
+      "geospatial-analysis",
+      "postgis-spatial",
+      "satellite-imagery",
+      "geotiff-processing",
+      "geojson-validation",
+      "maplibre-design"
+    ],
+    "eudr": [
+      "eudr-compliance",
+      "coffee-traceability",
+      "forest-monitoring",
+      "geojson-validation",
+      "eudr-dossier-builder",
+      "geospatial-analysis"
+    ],
+    "devops": [
+      "docker-deployment",
+      "github-actions",
+      "hostinger-deployment",
+      "pc-release-manager",
+      "security-review",
+      "performance-optimization"
+    ],
+    "qa": [
+      "pc-auditar",
+      "pc-full-project-audit",
+      "browser-qa",
+      "e2e-testing",
+      "ai-regression-testing",
+      "verification-before-completion"
+    ],
+    "desktopops": [
+      "pc-computer-use",
+      "pc-automatizar",
+      "pc-task-recovery",
+      "windows-desktop-e2e",
+      "playwright-interactive",
+      "screenshot"
+    ],
+    "research": [
+      "academic-research",
+      "technical-documentation",
+      "pdf",
+      "docx",
+      "rag-development"
+    ],
+    "data": [
+      "xlsx",
+      "geospatial-analysis",
+      "postgis-spatial",
+      "database-migrations",
+      "computer-vision",
+      "verification-loop"
+    ],
+    "project": [
+      "pc-project-manager",
+      "agent-orchestration",
+      "pc-task-recovery",
+      "writing-plans",
+      "executing-plans",
+      "pc-release-manager"
+    ]
+  },
+  "labels": {
+    "architect": "Architect",
+    "creative": "Creative Studio",
+    "geo": "Geo Intelligence",
+    "eudr": "EUDR Specialist",
+    "devops": "DevOps Engineer",
+    "qa": "QA Inspector",
+    "desktopops": "Desktop Operator",
+    "research": "Research Analyst",
+    "data": "Data Scientist",
+    "project": "Project Manager"
+  }
+}

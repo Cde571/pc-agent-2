@@ -11,3 +11,17 @@ build/
 *.pem
 *.key
 .private/
+
+config/local.json
+config/opencode.json
+runtime/
+windows-mcp-env/
+data/
+logs/
+backups/
+evidence/
+inbox/
+workspaces/
+.playwright-mcp/
+*.duckdb
+*.jsonl

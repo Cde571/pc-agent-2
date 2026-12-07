@@ -1,8 +1,13 @@
 {
   "name": "pc-agent-local",
-  "version": "1.0.0",
+  "version": "2.1.0",
   "private": true,
   "license": "MIT",
-  "description": "Windows local agent with OpenCode, Ollama and a user-controlled ChatGPT handoff",
-  "scripts": {"start": "node app/server.cjs", "test": "node tests/integration.cjs"}
+  "description": "Windows PC Agent for ChatGPT and Remote Desktop Commander",
+  "scripts": {
+    "start": "node app/server.cjs",
+    "test": "node tests/integration.cjs",
+    "test:mcp": "node tests/windows-session.cjs && node tests/windows-task-runner.cjs",
+    "test:mcp:desktop": "node tests/mcp-smoke.cjs windows"
+  }
 }

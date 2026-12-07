@@ -1,5 +1,3 @@
-# Copia privada
+# Snapshot privado 2.1.0
 
-Agente local. Copia de código; sin configuración privada ni datos de ejecución.
-
-Se excluyeron credenciales, dependencias, datos de ejecución, compilaciones y archivos sospechosos. No es una release validada.
+Código de PC Agent y guías propias. Los MCP externos no se activan automáticamente. Los estados del catálogo documentan pruebas de la máquina de origen, no garantizan disponibilidad en otra máquina. Las 50 guías de terceros no se empaquetan; deben recuperarse de sus fuentes autorizadas conforme a sus licencias. La guía Scrolltide requiere obtener la fuente original. No se incluyen datos privados, configuraciones de cuentas, sesiones, logs, capturas ni ejecutables. El instalador histórico de motores locales se conserva; no se ha validado una instalación nueva completa.

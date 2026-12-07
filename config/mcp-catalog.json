@@ -1,0 +1,256 @@
+{
+  "version": 1,
+  "servers": [
+    {
+      "id": "windows",
+      "name": "Windows-MCP",
+      "state": "existing-tested",
+      "verifiedOnSourceMachine": true,
+      "enabled": false
+    },
+    {
+      "id": "playwright",
+      "name": "Playwright MCP",
+      "state": "existing-tested",
+      "verifiedOnSourceMachine": true,
+      "enabled": false
+    },
+    {
+      "id": "commander",
+      "name": "Desktop Commander",
+      "state": "existing-tested",
+      "verifiedOnSourceMachine": true,
+      "enabled": false
+    },
+    {
+      "id": "github",
+      "name": "GitHub",
+      "kind": "remote",
+      "url": "https://api.githubcopilot.com/mcp/readonly",
+      "requirements": "OAuth de GitHub; preferir lectura",
+      "docs": "https://docs.github.com/en/copilot/how-tos/copilot-in-your-ide/customize-copilot/extend-copilot-with-tools-and-context/set-up-the-github-mcp-server",
+      "state": "pending-authentication",
+      "enabled": false,
+      "verifiedOnSourceMachine": false
+    },
+    {
+      "id": "context7",
+      "name": "Context7",
+      "kind": "remote",
+      "url": "https://mcp.context7.com/mcp",
+      "requirements": "API key si se exige; consulta pública de documentación",
+      "docs": "https://github.com/upstash/context7",
+      "state": "public-mcp-verified",
+      "enabled": false,
+      "tools": [
+        "resolve-library-id",
+        "query-docs"
+      ],
+      "operationTest": "passed",
+      "verifiedOnSourceMachine": true
+    },
+    {
+      "id": "postgis",
+      "name": "PostgreSQL / PostGIS",
+      "kind": "local",
+      "url": null,
+      "requirements": "PostgreSQL 17.11 responde en localhost:5432; falta PostGIS y credencial de solo lectura autorizada",
+      "docs": "https://postgis.net/",
+      "state": "pending-dependencies",
+      "enabled": false,
+      "verifiedOnSourceMachine": false
+    },
+    {
+      "id": "qgis",
+      "name": "QGIS",
+      "kind": "local",
+      "url": null,
+      "requirements": "Instalar QGIS y revisar servidor comunitario compatible",
+      "docs": "https://plugins.qgis.org/plugins/qgis_mcp_plugin/",
+      "state": "pending-dependencies",
+      "enabled": false,
+      "verifiedOnSourceMachine": false
+    },
+    {
+      "id": "gdal",
+      "name": "GDAL",
+      "kind": "local",
+      "url": null,
+      "requirements": "Solo entorno de prueba; definir carpeta/base autorizada y revisar permisos antes de procesar datos reales",
+      "docs": "https://pypi.org/project/gdal-mcp/1.1.3/",
+      "state": "local-mcp-verified",
+      "enabled": false,
+      "tools": [
+        "raster_convert",
+        "raster_info",
+        "raster_reproject",
+        "raster_stats",
+        "vector_buffer",
+        "vector_clip",
+        "vector_convert",
+        "vector_info",
+        "vector_reproject",
+        "vector_simplify",
+        "store_justification"
+      ],
+      "operationTest": "passed",
+      "verifiedOnSourceMachine": true
+    },
+    {
+      "id": "figma",
+      "name": "Figma",
+      "kind": "remote",
+      "url": "https://mcp.figma.com/mcp",
+      "requirements": "OAuth y permisos del documento",
+      "docs": "https://developers.figma.com/docs/figma-mcp-server/",
+      "state": "pending-authentication",
+      "enabled": false,
+      "verifiedOnSourceMachine": false
+    },
+    {
+      "id": "docker",
+      "name": "Docker",
+      "kind": "local",
+      "url": null,
+      "requirements": "Docker Desktop y MCP Toolkit requieren instalacion y comprobacion de WSL; no se detecto Docker en PATH",
+      "docs": "https://docs.docker.com/ai/mcp-catalog-and-toolkit/",
+      "state": "pending-dependencies",
+      "enabled": false,
+      "verifiedOnSourceMachine": false
+    },
+    {
+      "id": "vercel",
+      "name": "Vercel",
+      "kind": "remote",
+      "url": "https://mcp.vercel.com",
+      "requirements": "OAuth y equipo/proyecto autorizado",
+      "docs": "https://vercel.com/docs/agent-resources/vercel-mcp",
+      "state": "pending-authentication",
+      "enabled": false,
+      "verifiedOnSourceMachine": false
+    },
+    {
+      "id": "sentry",
+      "name": "Sentry",
+      "kind": "remote",
+      "url": "https://mcp.sentry.dev/mcp",
+      "requirements": "OAuth y organización autorizada",
+      "docs": "https://docs.sentry.io/",
+      "state": "pending-authentication",
+      "enabled": false,
+      "verifiedOnSourceMachine": false
+    },
+    {
+      "id": "blender",
+      "name": "Blender",
+      "kind": "local",
+      "url": null,
+      "requirements": "Blender y complemento MCP revisado",
+      "docs": "https://github.com/dcc-mcp/dcc-mcp-blender",
+      "state": "pending-dependencies",
+      "enabled": false,
+      "verifiedOnSourceMachine": false
+    },
+    {
+      "id": "supabase",
+      "name": "Supabase",
+      "kind": "remote",
+      "url": "https://mcp.supabase.com/mcp?read_only=true",
+      "requirements": "OAuth y proyecto concreto",
+      "docs": "https://supabase.com/docs/guides/ai-tools/mcp",
+      "state": "pending-authentication",
+      "enabled": false,
+      "verifiedOnSourceMachine": false
+    },
+    {
+      "id": "duckdb",
+      "name": "DuckDB",
+      "kind": "local",
+      "url": null,
+      "requirements": "Solo entorno de prueba; definir carpeta/base autorizada y revisar permisos antes de procesar datos reales",
+      "docs": "https://pypi.org/project/mcp-server-motherduck/1.1.1/",
+      "state": "local-mcp-verified",
+      "enabled": false,
+      "tools": [
+        "execute_query",
+        "list_databases",
+        "list_tables",
+        "list_columns"
+      ],
+      "operationTest": "passed",
+      "verifiedOnSourceMachine": true
+    },
+    {
+      "id": "elevenlabs",
+      "name": "ElevenLabs",
+      "kind": "remote",
+      "url": "https://api.elevenlabs.io/v1/mcp",
+      "requirements": "OAuth; generación puede consumir créditos",
+      "docs": "https://elevenlabs.io/docs/eleven-api/resources/mcp-server",
+      "state": "pending-authentication",
+      "enabled": false,
+      "verifiedOnSourceMachine": false
+    },
+    {
+      "id": "firecrawl",
+      "name": "Firecrawl",
+      "kind": "remote",
+      "url": "https://mcp.firecrawl.dev/v2/mcp",
+      "requirements": "La prueba publica de scrape devolvio autenticacion requerida; conectar API key mediante flujo autorizado",
+      "docs": "https://github.com/firecrawl/firecrawl-mcp-server",
+      "state": "pending-authentication",
+      "enabled": false,
+      "tools": [
+        "firecrawl_scrape",
+        "firecrawl_search",
+        "firecrawl_parse"
+      ],
+      "operationTest": "not-verified",
+      "verifiedOnSourceMachine": false
+    },
+    {
+      "id": "framer",
+      "name": "Framer",
+      "kind": "remote",
+      "url": "https://mcp.framer.com/mcp",
+      "requirements": "OAuth y proyecto autorizado",
+      "docs": "https://www.framer.com/help/articles/getting-started-with-framer-mcp/",
+      "state": "pending-authentication",
+      "enabled": false,
+      "verifiedOnSourceMachine": false
+    },
+    {
+      "id": "google-drive",
+      "name": "Google Drive",
+      "kind": "remote",
+      "url": "https://drivemcp.googleapis.com/mcp/v1",
+      "requirements": "OAuth agente Google Cloud y permisos mínimos",
+      "docs": "https://developers.google.com/workspace/drive/api/guides/configure-mcp-server",
+      "state": "pending-authentication",
+      "enabled": false,
+      "verifiedOnSourceMachine": false
+    },
+    {
+      "id": "gmail",
+      "name": "Gmail",
+      "kind": "remote",
+      "url": "https://gmailmcp.googleapis.com/mcp/v1",
+      "requirements": "OAuth agente Google Cloud; aprobación para envío",
+      "docs": "https://developers.google.com/workspace/gmail/api/guides/configure-mcp-server",
+      "state": "pending-authentication",
+      "enabled": false,
+      "verifiedOnSourceMachine": false
+    },
+    {
+      "id": "google-calendar",
+      "name": "Google Calendar",
+      "kind": "remote",
+      "url": "https://calendarmcp.googleapis.com/mcp/v1",
+      "requirements": "OAuth agente Google Cloud; aprobación para modificar eventos",
+      "docs": "https://developers.google.com/workspace/calendar/api/guides/configure-mcp-server",
+      "state": "pending-authentication",
+      "enabled": false,
+      "verifiedOnSourceMachine": false
+    }
+  ]
+}

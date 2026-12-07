@@ -16,7 +16,7 @@ En **Ajustes**, la aceptación automática de encargos es opcional y está desac
 
 Puedes buscar, filtrar y repetir tareas. **Eliminar** las mueve a la papelera. **Limpiar finalizadas** conserva las pendientes y las que están en ejecución. La papelera permite restaurar o borrar definitivamente los registros, después de una confirmación. Estas acciones no borran archivos del proyecto ni capturas guardadas como evidencia.
 
-Las skills seleccionadas se guardan con la tarea y se devuelven al ejecutor al reclamarla. La biblioteca distingue guías instaladas y referencias; una skill no instala sus dependencias ni concede permisos. Se conserva el catálogo de 57 recursos que ya existía y se detectan también los flujos locales básicos.
+Las skills seleccionadas se guardan con la tarea y se devuelven al ejecutor al reclamarla. La biblioteca distingue guías instaladas y referencias; una skill no instala sus dependencias ni concede permisos. Se conserva el catálogo de 100 skills y 4 referencias que ya existía y se detectan también los flujos locales básicos.
 
 ## Computer use visible
 
@@ -37,3 +37,7 @@ El CLI `scripts/pc-agent.cjs` ofrece `status`, `skills`, `skill ID`, `submit FIL
 `npm test` ejecuta pruebas en una instalación temporal, sin tocar el historial real: skills combinadas y persistencia, reclamación atómica de tareas, protección de tareas activas, papelera/restauración/borrado, conservación de archivos, aceptación automática opcional, autenticación y límites de rutas de capturas, portapapeles y diseño de escritorio/móvil.
 
 También se probó una captura real de Windows-MCP y su eliminación de memoria al detenerla. El envío desde el navegador durante las pruebas usa un destino controlado; no se simula una ejecución completa de una tarea por la cuenta de ChatGPT.
+
+## Snapshot 2.1.0 (2026-12-07)
+
+Incluye el gestor de sesiones y tareas prolongadas, 50 guías propias empaquetadas, manifiesto de 104 entradas (100 skills y 4 referencias), 10 perfiles y catálogo de 21 MCP. En la máquina original se probaron seis MCP; 15 requieren autenticación o dependencias. No se distribuyen credenciales, bases de datos, capturas, modelos ni runtimes. Las guías de terceros se referencian mediante fuentes y hashes, no se redistribuyen. Consulta PUBLICATION-NOTES.md.
